@@ -234,7 +234,43 @@ nav span { font-size: 21px; }
 </nav>
 
 <script>
+const API_URL = "https://ads-reward.onrender.com";
 const tg = window.Telegram?.WebApp;
+
+const amountEl = document.querySelector(".balance .amount");
+const statusEl = document.querySelector(".balance p");
+
+async function loadBalance() {
+  if (!tg || !tg.initData) {
+    statusEl.textContent = "Open this app inside Telegram to connect securely.";
+    return;
+  }
+
+  statusEl.textContent = "Connecting securely...";
+
+  try {
+    const response = await fetch(`${API_URL}/api/me`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ initData: tg.initData })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || "Connection failed");
+    }
+
+    amountEl.textContent =
+      Number(data.user.points).toLocaleString() + " Points";
+
+    statusEl.textContent = "Your live balance is connected.";
+
+  } catch (error) {
+    amountEl.textContent = "— Points";
+    statusEl.textContent = error.message;
+  }
+}
 
 if (tg) {
   tg.ready();
@@ -250,11 +286,12 @@ if (tg) {
     document.getElementById("profileId").textContent = user.id;
     document.getElementById("avatar").textContent =
       name.charAt(0).toUpperCase();
-  } else {
-    document.getElementById("profileName").textContent = "Preview mode";
   }
+
+  loadBalance();
 } else {
   document.getElementById("profileName").textContent = "Browser preview";
+  statusEl.textContent = "Open inside Telegram to see your live balance.";
 }
 
 function showPage(page, button) {
