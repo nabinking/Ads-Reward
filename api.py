@@ -1,0 +1,197 @@
+import os
+import json
+import hmac
+import hashlib
+import time
+import ssl
+from urllib.parse import parse_qsl, urlparse, unquote
+
+import pg8000
+from aiohttp import web
+from dotenv import load_dotenv
+
+load_dotenv(".env")
+
+BOT_TOKEN = os.getenv("BOT_TOKEN")
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+if not BOT_TOKEN:
+    raise RuntimeError("BOT_TOKEN .env मा भेटिएन")
+
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL .env मा भेटिएन")
+
+
+def get_db_connection():
+    url = urlparse(DATABASE_URL)
+
+    return pg8000.dbapi.connect(
+        user=unquote(url.username),
+        password=unquote(url.password),
+        host=url.hostname,
+        port=url.port or 5432,
+        database=url.path.lstrip("/"),
+        ssl_context=ssl.create_default_context(),
+        timeout=15
+    )
+
+
+def verify_telegram_data(init_data):
+    try:
+        data = dict(parse_qsl(init_data, keep_blank_values=True))
+
+        received_hash = data.pop("hash", None)
+        if not received_hash:
+            return None
+
+        check_string = "\n".join(
+            f"{key}={value}" for key, value in sorted(data.items())
+        )
+
+        secret_key = hmac.new(
+            b"WebAppData",
+            BOT_TOKEN.encode(),
+            hashlib.sha256
+        ).digest()
+
+        calculated_hash = hmac.new(
+            secret_key,
+            check_string.encode(),
+            hashlib.sha256
+        ).hexdigest()
+
+        if not hmac.compare_digest(calculated_hash, received_hash):
+            return None
+
+        auth_date = int(data.get("auth_date", "0"))
+
+        if auth_date > time.time() + 60:
+            return None
+
+        if time.time() - auth_date > 86400:
+            return None
+
+        user = json.loads(data.get("user", "{}"))
+        if not user.get("id"):
+            return None
+
+        return user
+
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return None
+
+
+async def health(request):
+    return web.json_response({
+        "status": "ok",
+        "service": "Ads Reward API",
+        "database": "Neon PostgreSQL"
+    })
+
+
+async def get_me(request):
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response(
+            {"error": "Invalid request"},
+            status=400
+        )
+
+    init_data = body.get("initData", "")
+
+    if not init_data:
+        return web.json_response(
+            {"error": "Telegram authentication required"},
+            status=401
+        )
+
+    user = verify_telegram_data(init_data)
+
+    if not user:
+        return web.json_response(
+            {"error": "Invalid or expired Telegram authentication"},
+            status=401
+        )
+
+    user_id = int(user["id"])
+    conn = None
+
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+
+        cur.execute(
+            """
+            SELECT user_id, username, points
+            FROM users
+            WHERE user_id = %s
+            """,
+            (user_id,)
+        )
+
+        row = cur.fetchone()
+        cur.close()
+
+        if not row:
+            return web.json_response(
+                {"error": "User not registered. Start the bot first."},
+                status=404
+            )
+
+        return web.json_response({
+            "success": True,
+            "user": {
+                "id": row[0],
+                "username": row[1],
+                "points": row[2]
+            }
+        })
+
+    except Exception:
+        return web.json_response(
+            {"error": "Database error"},
+            status=500
+        )
+
+    finally:
+        if conn:
+            conn.close()
+
+
+
+ALLOWED_ORIGINS = {"https://nabinking.github.io"}
+
+
+@web.middleware
+async def cors_middleware(request, handler):
+    origin = request.headers.get("Origin")
+
+    if request.method == "OPTIONS":
+        response = web.Response(status=204)
+    else:
+        response = await handler(request)
+
+    if origin in ALLOWED_ORIGINS:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Vary"] = "Origin"
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+
+    return response
+
+
+app = web.Application(
+    client_max_size=16384,
+    middlewares=[cors_middleware]
+)
+
+
+app.router.add_get("/health", health)
+app.router.add_post("/api/me", get_me)
+
+
+if __name__ == "__main__":
+    port = int(os.getenv("PORT", "8080"))
+    print(f"Ads Reward API running on port {port}...")
+    web.run_app(app, host="0.0.0.0", port=port)

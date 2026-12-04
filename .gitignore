@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 *.db
 *.backup
+bot.py
+*.before_api
+api.py.sqlite_backup
+api.py.cors_backup
