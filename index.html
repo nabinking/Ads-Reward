@@ -1,0 +1,271 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ads Reward</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root {
+  --bg: #101321;
+  --card: #1b2033;
+  --text: #ffffff;
+  --muted: #9ba5bd;
+  --accent: #8067ff;
+  --green: #35d69a;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 20px 16px 95px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Arial, sans-serif;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+.logo { font-size: 21px; font-weight: 800; }
+.logo span { color: var(--accent); }
+.avatar {
+  background: #34304f;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: bold;
+}
+.welcome { color: var(--muted); font-size: 14px; }
+h2 { margin: 7px 0 18px; font-size: 24px; }
+.balance {
+  background: linear-gradient(135deg, #7256f5, #4933ae);
+  padding: 23px;
+  border-radius: 22px;
+  margin-bottom: 20px;
+}
+.balance small { opacity: .8; }
+.amount { font-size: 30px; font-weight: 800; margin: 12px 0; }
+.balance p { font-size: 12px; opacity: .8; margin: 0; }
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 18px 0;
+}
+.card {
+  background: var(--card);
+  border: 1px solid #292f46;
+  border-radius: 17px;
+  padding: 17px;
+}
+.card .emoji { font-size: 24px; }
+.card strong { display: block; margin-top: 12px; }
+.card small { color: var(--muted); }
+.section-title { font-size: 17px; margin: 24px 0 13px; }
+.notice {
+  background: #28253e;
+  border: 1px solid #49416e;
+  padding: 15px;
+  border-radius: 14px;
+  color: #d5d0ff;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.page { display: none; }
+.page.active { display: block; }
+button.action {
+  width: 100%;
+  padding: 15px;
+  margin-top: 14px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--accent);
+  color: white;
+  font-size: 15px;
+  font-weight: bold;
+}
+button:disabled { opacity: .55; }
+nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-around;
+  padding: 12px 4px 17px;
+  background: #171b2b;
+  border-top: 1px solid #292f46;
+}
+nav button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: center;
+}
+nav button.active { color: #a99aff; }
+nav span { font-size: 21px; }
+.profile-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 15px 0;
+  border-bottom: 1px solid #292f46;
+  font-size: 14px;
+}
+.profile-row small { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">ADS <span>REWARD</span></div>
+  <div class="avatar" id="avatar">A</div>
+</header>
+
+<main>
+  <section class="page active" id="home">
+    <div class="welcome">Welcome back,</div>
+    <h2 id="username">Ads Reward Member 👋</h2>
+
+    <div class="balance">
+      <small>YOUR AVAILABLE BALANCE</small>
+      <div class="amount">— Points</div>
+      <p>Live balance will appear after secure account connection.</p>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="emoji">🎯</div>
+        <strong>Earn Points</strong>
+        <small>Verified ads only</small>
+      </div>
+      <div class="card">
+        <div class="emoji">💸</div>
+        <strong>Withdraw</strong>
+        <small>Manual review</small>
+      </div>
+    </div>
+
+    <div class="section-title">Quick Information</div>
+    <div class="notice">
+      Rewards are credited only after valid advertisement verification.
+      No fake views or guaranteed earnings.
+    </div>
+  </section>
+
+  <section class="page" id="earn">
+    <h2>🎬 Earn Points</h2>
+    <div class="card">
+      <div class="emoji">📺</div>
+      <strong>Watch Advertisements</strong>
+      <p style="color:var(--muted);font-size:13px;line-height:1.5">
+        Adsun and Monetag advertisements will appear here after network
+        approval and secure reward verification are configured.
+      </p>
+      <button class="action" disabled>Ads Integration Pending</button>
+    </div>
+    <div class="notice" style="margin-top:15px">
+      Watching an ad does not guarantee a reward. Only eligible,
+      provider-verified events can earn points.
+    </div>
+  </section>
+
+  <section class="page" id="withdraw">
+    <h2>💸 Withdraw</h2>
+    <div class="card">
+      <strong>Available Payment Methods</strong>
+      <div class="profile-row">
+        <span>🇳🇵 Nepal</span><b>eSewa</b>
+      </div>
+      <div class="profile-row">
+        <span>🌍 International</span><b>Ethereum (ETH)</b>
+      </div>
+      <p style="color:var(--muted);font-size:13px">
+        Minimum withdrawal and USD conversion are not configured yet.
+      </p>
+      <button class="action" disabled>Withdrawal Setup Pending</button>
+    </div>
+  </section>
+
+  <section class="page" id="profile">
+    <h2>👤 My Profile</h2>
+    <div class="card">
+      <div class="profile-row">
+        <small>Telegram Name</small>
+        <b id="profileName">Loading...</b>
+      </div>
+      <div class="profile-row">
+        <small>Telegram ID</small>
+        <b id="profileId">Not connected</b>
+      </div>
+      <div class="profile-row">
+        <small>Country</small>
+        <b>Not configured</b>
+      </div>
+      <div class="profile-row">
+        <small>Payment Method</small>
+        <b>Not configured</b>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button class="active" onclick="showPage('home',this)">
+    <span>🏠</span>Home
+  </button>
+  <button onclick="showPage('earn',this)">
+    <span>🎬</span>Earn
+  </button>
+  <button onclick="showPage('withdraw',this)">
+    <span>💸</span>Withdraw
+  </button>
+  <button onclick="showPage('profile',this)">
+    <span>👤</span>Profile
+  </button>
+</nav>
+
+<script>
+const tg = window.Telegram?.WebApp;
+
+if (tg) {
+  tg.ready();
+  tg.expand();
+
+  const user = tg.initDataUnsafe?.user;
+
+  if (user) {
+    const name = user.first_name || "Member";
+    document.getElementById("username").textContent =
+      "Hello, " + name + " 👋";
+    document.getElementById("profileName").textContent = name;
+    document.getElementById("profileId").textContent = user.id;
+    document.getElementById("avatar").textContent =
+      name.charAt(0).toUpperCase();
+  } else {
+    document.getElementById("profileName").textContent = "Preview mode";
+  }
+} else {
+  document.getElementById("profileName").textContent = "Browser preview";
+}
+
+function showPage(page, button) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById(page).classList.add("active");
+
+  document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+  button.classList.add("active");
+}
+</script>
+
+</body>
+</html>
+
