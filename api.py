@@ -148,7 +148,10 @@ async def get_me(request):
             }
         })
 
-    except Exception:
+    except Exception as e:
+        import traceback
+        print("DATABASE ERROR TYPE:", type(e).__name__, flush=True)
+        traceback.print_exc()
         return web.json_response(
             {"error": "Database error"},
             status=500
