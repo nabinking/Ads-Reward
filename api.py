@@ -147,7 +147,7 @@ async def get_me(request):
             "user": {
                 "id": row[0],
                 "username": row[1],
-                "points": row[2]
+                "points": str(row[2]) if row[2] is not None else "0"
             }
         })
 
@@ -192,7 +192,7 @@ async def monetag_postback(request):
             raise ValueError("Invalid user ID")
         if zone_id != 12424697:
             raise ValueError("Invalid zone")
-        if event_type not in ("impression", "click"):
+        if event_type != "impression":
             raise ValueError("Invalid event type")
         if not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", ymid):
             raise ValueError("Invalid ymid")
@@ -232,7 +232,8 @@ async def monetag_postback(request):
             conn.commit()
             return web.Response(text="Duplicate event", status=200)
 
-        points = 10
+        price = price.quantize(Decimal("0.0000001"))
+        points = price * Decimal("350")
 
         cur.execute(
             """
