@@ -4,6 +4,8 @@ import hmac
 import hashlib
 import time
 import ssl
+import re
+from decimal import Decimal, InvalidOperation
 from urllib.parse import parse_qsl, urlparse, unquote
 
 import pg8000
@@ -14,6 +16,7 @@ load_dotenv(".env")
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 DATABASE_URL = os.getenv("DATABASE_URL")
+POSTBACK_SECRET = os.getenv("POSTBACK_SECRET")
 
 if not BOT_TOKEN:
     raise RuntimeError("BOT_TOKEN .env मा भेटिएन")
@@ -163,6 +166,106 @@ async def get_me(request):
 
 
 
+
+async def monetag_postback(request):
+    params = request.rel_url.query
+
+    supplied_secret = params.get("secret", "")
+    if not POSTBACK_SECRET or not hmac.compare_digest(
+        supplied_secret, POSTBACK_SECRET
+    ):
+        return web.Response(text="Unauthorized", status=403)
+
+    if params.get("reward_event_type") != "valued":
+        return web.Response(text="Ignored", status=200)
+
+    try:
+        user_id = int(params.get("telegram_id", ""))
+        zone_id = int(params.get("zone_id", ""))
+        sub_raw = params.get("sub_zone_id", "")
+        sub_zone_id = int(sub_raw) if sub_raw else None
+        event_type = params.get("event_type", "")
+        ymid = params.get("ymid", "")
+        price = Decimal(params.get("estimated_price", "0"))
+
+        if not (0 < user_id <= 9223372036854775807):
+            raise ValueError("Invalid user ID")
+        if zone_id != 12424697:
+            raise ValueError("Invalid zone")
+        if event_type not in ("impression", "click"):
+            raise ValueError("Invalid event type")
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", ymid):
+            raise ValueError("Invalid ymid")
+        if not price.is_finite() or price < 0:
+            raise ValueError("Invalid price")
+
+    except (ValueError, InvalidOperation):
+        return web.Response(text="Invalid data", status=200)
+
+    conn = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+
+        cur.execute(
+            "SELECT 1 FROM users WHERE user_id = %s",
+            (user_id,)
+        )
+        if not cur.fetchone():
+            conn.commit()
+            return web.Response(text="User not registered", status=200)
+
+        cur.execute(
+            """
+            INSERT INTO monetag_reward_events
+            (ymid, user_id, zone_id, sub_zone_id, event_type,
+             reward_event_type, estimated_price)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (ymid) DO NOTHING
+            RETURNING ymid
+            """,
+            (ymid, user_id, zone_id, sub_zone_id,
+             event_type, "valued", price)
+        )
+
+        if not cur.fetchone():
+            conn.commit()
+            return web.Response(text="Duplicate event", status=200)
+
+        points = 10
+
+        cur.execute(
+            """
+            UPDATE users
+            SET points = COALESCE(points, 0) + %s
+            WHERE user_id = %s
+            """,
+            (points, user_id)
+        )
+
+        cur.execute(
+            """
+            INSERT INTO transactions (user_id, points, reason)
+            VALUES (%s, %s, %s)
+            """,
+            (user_id, points, "Monetag verified valued ad")
+        )
+
+        conn.commit()
+        print("Monetag reward credited:", user_id, ymid, flush=True)
+        return web.Response(text="OK", status=200)
+
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        print("POSTBACK ERROR:", type(e).__name__, flush=True)
+        return web.Response(text="Temporary error", status=500)
+
+    finally:
+        if conn:
+            conn.close()
+
+
 ALLOWED_ORIGINS = {"https://nabinking.github.io"}
 
 
@@ -192,6 +295,7 @@ app = web.Application(
 
 app.router.add_get("/health", health)
 app.router.add_post("/api/me", get_me)
+app.router.add_get("/postback", monetag_postback)
 
 
 if __name__ == "__main__":
