@@ -145,7 +145,7 @@ async def get_me(request):
         return web.json_response({
             "success": True,
             "user": {
-                "id": row[0],
+                "id": int(row[0]),
                 "username": row[1],
                 "points": str(row[2]) if row[2] is not None else "0"
             }
