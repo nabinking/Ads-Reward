@@ -90,10 +90,31 @@ h2 { margin: 7px 0 18px; font-size: 24px; }
   margin-bottom: 8px;
 }
 .rate-info {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
   text-align: center;
-  margin: -10px 0 18px;
+  line-height: 1.6;
+  margin: -8px 0 18px;
+  padding: 12px;
+  border: 1px solid rgba(128, 128, 128, 0.18);
+  border-radius: 12px;
+  background: rgba(128, 128, 128, 0.05);
+}
+.rate-title {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+.rate-value {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+.rate-note {
+  display: block;
+  font-size: 10px;
+  margin-top: 3px;
 }
 .grid {
   display: grid;
@@ -374,9 +395,24 @@ async function loadBalance() {
             maximumFractionDigits: 2
           });
 
-        const updatedAt = rateData.time_last_update_utc || "time unavailable";
-        rateInfoEl.textContent =
-          `Reference rate: 1 USD = NPR ${nprRate.toFixed(3)} · ${updatedAt} · Source: open.er-api.com`;
+        const updatedDate = new Date(rateData.time_last_update_utc);
+        const updatedAt = Number.isNaN(updatedDate.getTime())
+          ? "Time unavailable"
+          : new Intl.DateTimeFormat("en-GB", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true,
+              timeZone: "Asia/Kathmandu"
+            }).format(updatedDate).replace(/\b(am|pm)\b/i, s => s.toUpperCase());
+
+        rateInfoEl.innerHTML =
+          `<strong class="rate-title">Reference Exchange Rate</strong>
+           <span class="rate-value">1 USD ≈ NPR ${nprRate.toFixed(3)}</span>
+           <span>Last updated: ${updatedAt} (NPT)</span>
+           <span class="rate-note">Indicative rate only. Actual payout conversion may differ.</span>`;
 
       } catch (rateError) {
         availableCurrencyEl.textContent = "NPR rate unavailable";
