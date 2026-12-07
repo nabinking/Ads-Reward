@@ -129,9 +129,11 @@ async def get_me(request):
 
         cur.execute(
             """
-            SELECT user_id, username, points, pending_points
-            FROM users
-            WHERE user_id = %s
+            SELECT u.user_id, u.username, u.points, u.pending_points,
+                   pp.country
+            FROM users u
+            LEFT JOIN payout_profiles pp ON pp.user_id = u.user_id
+            WHERE u.user_id = %s
             """,
             (user_id,)
         )
@@ -151,7 +153,8 @@ async def get_me(request):
                 "id": int(row[0]),
                 "username": row[1],
                 "points": str(row[2]) if row[2] is not None else "0",
-                "pending_points": str(row[3]) if row[3] is not None else "0"
+                "pending_points": str(row[3]) if row[3] is not None else "0",
+                "country": row[4]
             }
         })
 

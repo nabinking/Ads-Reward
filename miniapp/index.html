@@ -81,6 +81,20 @@ h2 { margin: 7px 0 18px; font-size: 24px; }
   line-height: 1.4;
   min-height: 28px;
 }
+.currency-equivalent {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: .85;
+  min-height: 16px;
+  margin-top: -17px;
+  margin-bottom: 8px;
+}
+.rate-info {
+  font-size: 10px;
+  color: var(--muted);
+  text-align: center;
+  margin: -10px 0 18px;
+}
 .grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -169,15 +183,18 @@ nav span { font-size: 21px; }
       <div class="balance">
         <small>AVAILABLE POINTS</small>
         <div class="amount">— Points</div>
+        <div class="currency-equivalent" id="availableCurrency">≈ —</div>
         <p>Ready for withdrawal</p>
       </div>
 
       <div class="balance" id="pendingBalance">
         <small>PENDING POINTS</small>
         <div class="amount" id="pendingAmount">— Points</div>
+        <div class="currency-equivalent" id="pendingCurrency">≈ —</div>
         <p id="pendingStatus">Under review · Not withdrawable</p>
       </div>
     </div>
+    <div class="rate-info" id="rateInfo">Exchange rate: Loading...</div>
 
     <div class="grid">
       <div class="card">
@@ -291,6 +308,9 @@ const tg = window.Telegram?.WebApp;
 const amountEl = document.querySelector("#home .balance .amount");
 const statusEl = document.querySelector("#home .balance p");
 const pendingAmountEl = document.getElementById("pendingAmount");
+const availableCurrencyEl = document.getElementById("availableCurrency");
+const pendingCurrencyEl = document.getElementById("pendingCurrency");
+const rateInfoEl = document.getElementById("rateInfo");
 
 async function loadBalance() {
   if (!tg || !tg.initData) {
@@ -313,16 +333,85 @@ async function loadBalance() {
       throw new Error(data.error || "Connection failed");
     }
 
+    const availablePoints = Number(data.user.points || 0);
+    const pendingPoints = Number(data.user.pending_points || 0);
+    const country = (data.user.country || "").toUpperCase();
+
     amountEl.textContent =
-      Number(data.user.points).toLocaleString() + " Points";
+      availablePoints.toLocaleString() + " Points";
 
     pendingAmountEl.textContent =
-      Number(data.user.pending_points ?? 0).toLocaleString() + " Points";
+      pendingPoints.toLocaleString() + " Points";
+
+    if (country === "NP") {
+      rateInfoEl.textContent = "Loading live USD/NPR exchange rate...";
+
+      try {
+        const rateResponse = await fetch(
+          "https://open.er-api.com/v6/latest/USD"
+        );
+
+        const rateData = await rateResponse.json();
+
+        if (!rateResponse.ok || rateData.result !== "success" ||
+            !rateData.rates?.NPR) {
+          throw new Error("Exchange rate unavailable");
+        }
+
+        const nprRate = Number(rateData.rates.NPR);
+        const availableNpr = (availablePoints / 1000) * nprRate;
+        const pendingNpr = (pendingPoints / 1000) * nprRate;
+
+        availableCurrencyEl.textContent =
+          "≈ NPR " + availableNpr.toLocaleString("en-IN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+          });
+
+        pendingCurrencyEl.textContent =
+          "≈ NPR " + pendingNpr.toLocaleString("en-IN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+          });
+
+        const updatedAt = rateData.time_last_update_utc || "time unavailable";
+        rateInfoEl.textContent =
+          `Reference rate: 1 USD = NPR ${nprRate.toFixed(3)} · ${updatedAt} · Source: open.er-api.com`;
+
+      } catch (rateError) {
+        availableCurrencyEl.textContent = "NPR rate unavailable";
+        pendingCurrencyEl.textContent = "NPR rate unavailable";
+        rateInfoEl.textContent = "Live exchange rate could not be loaded.";
+      }
+
+    } else if (country === "INTL") {
+      const availableUsdt = availablePoints / 1000;
+      const pendingUsdt = pendingPoints / 1000;
+
+      availableCurrencyEl.textContent =
+        "≈ USDT " + availableUsdt.toFixed(2);
+
+      pendingCurrencyEl.textContent =
+        "≈ USDT " + pendingUsdt.toFixed(2);
+
+      rateInfoEl.textContent =
+        "USD equivalent · Approx. 1 USD = 1 USDT";
+
+    } else {
+      availableCurrencyEl.textContent = "Set your country first";
+      pendingCurrencyEl.textContent = "Set your country first";
+      rateInfoEl.textContent =
+        "Use /setcountry NP or /setcountry INTL in the bot.";
+    }
 
     statusEl.textContent = "Your live balance is connected.";
 
   } catch (error) {
     amountEl.textContent = "— Points";
+    pendingAmountEl.textContent = "— Points";
+    availableCurrencyEl.textContent = "—";
+    pendingCurrencyEl.textContent = "—";
+    rateInfoEl.textContent = "Currency conversion unavailable.";
     statusEl.textContent = error.message;
   }
 }
