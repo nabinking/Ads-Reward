@@ -129,7 +129,7 @@ async def get_me(request):
 
         cur.execute(
             """
-            SELECT user_id, username, points
+            SELECT user_id, username, points, pending_points
             FROM users
             WHERE user_id = %s
             """,
@@ -150,7 +150,8 @@ async def get_me(request):
             "user": {
                 "id": int(row[0]),
                 "username": row[1],
-                "points": str(row[2]) if row[2] is not None else "0"
+                "points": str(row[2]) if row[2] is not None else "0",
+                "pending_points": str(row[3]) if row[3] is not None else "0"
             }
         })
 
