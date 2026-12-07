@@ -52,6 +52,35 @@ h2 { margin: 7px 0 18px; font-size: 24px; }
 .balance small { opacity: .8; }
 .amount { font-size: 30px; font-weight: 800; margin: 12px 0; }
 .balance p { font-size: 12px; opacity: .8; margin: 0; }
+
+.balance-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.balance-row .balance {
+  min-width: 0;
+  padding: 15px 12px;
+  border-radius: 18px;
+  margin: 0;
+}
+.balance-row .balance small {
+  display: block;
+  font-size: 10px;
+  line-height: 1.4;
+  min-height: 28px;
+}
+.balance-row .amount {
+  font-size: clamp(17px, 4.5vw, 22px);
+  margin: 9px 0;
+  white-space: nowrap;
+}
+.balance-row .balance p {
+  font-size: 10px;
+  line-height: 1.4;
+  min-height: 28px;
+}
 .grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -136,16 +165,18 @@ nav span { font-size: 21px; }
     <div class="welcome">Welcome back,</div>
     <h2 id="username">Ads Reward Member 👋</h2>
 
-    <div class="balance">
-      <small>YOUR AVAILABLE BALANCE</small>
-      <div class="amount">— Points</div>
-      <p>Live balance will appear after secure account connection.</p>
-    </div>
+    <div class="balance-row">
+      <div class="balance">
+        <small>AVAILABLE POINTS</small>
+        <div class="amount">— Points</div>
+        <p>Ready for withdrawal</p>
+      </div>
 
-    <div class="balance" id="pendingBalance">
-      <small>YOUR PENDING POINTS</small>
-      <div class="amount" id="pendingAmount">— Points</div>
-      <p id="pendingStatus">Pending rewards are under review and are not available for withdrawal.</p>
+      <div class="balance" id="pendingBalance">
+        <small>PENDING POINTS</small>
+        <div class="amount" id="pendingAmount">— Points</div>
+        <p id="pendingStatus">Under review · Not withdrawable</p>
+      </div>
     </div>
 
     <div class="grid">
