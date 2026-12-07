@@ -18,6 +18,9 @@ BOT_TOKEN = os.getenv("BOT_TOKEN")
 DATABASE_URL = os.getenv("DATABASE_URL")
 POSTBACK_SECRET = os.getenv("POSTBACK_SECRET")
 
+CLEANADS_CALLBACK_SECRET = os.getenv("CLEANADS_CALLBACK_SECRET")
+CLEANADS_PLACEMENT_ID = "pl_ggc8txWHuaJC"
+
 if not BOT_TOKEN:
     raise RuntimeError("BOT_TOKEN .env मा भेटिएन")
 
@@ -267,6 +270,97 @@ async def monetag_postback(request):
             conn.close()
 
 
+async def cleanads_reward(request):
+    if not CLEANADS_CALLBACK_SECRET:
+        print("CleanAds callback secret is not configured", flush=True)
+        return web.Response(text="Not configured", status=503)
+
+    params = request.rel_url.query
+    imp_id = params.get("imp_id", "")
+    placement_id = params.get("placement_id", "")
+    user_verified = params.get("user_verified", "")
+    supplied_sig = params.get("sig", "")
+
+    try:
+        user_id = int(params.get("user_id", ""))
+        ts = int(params.get("ts", ""))
+
+        if not (0 < user_id <= 9223372036854775807):
+            raise ValueError("Invalid user ID")
+
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", imp_id):
+            raise ValueError("Invalid impression ID")
+
+        if placement_id != CLEANADS_PLACEMENT_ID:
+            raise ValueError("Invalid placement")
+
+        if user_verified != "1":
+            raise ValueError("User is not verified")
+
+        if abs(time.time() - ts) > 3600:
+            raise ValueError("Expired callback")
+
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", supplied_sig):
+            raise ValueError("Invalid signature format")
+
+    except (ValueError, TypeError):
+        return web.Response(text="Invalid callback data", status=400)
+
+    message = f"{imp_id}:{user_id}:{ts}".encode()
+    expected_sig = hmac.new(
+        CLEANADS_CALLBACK_SECRET.encode(),
+        message,
+        hashlib.sha256
+    ).hexdigest()
+
+    if not hmac.compare_digest(expected_sig, supplied_sig.lower()):
+        return web.Response(text="Invalid signature", status=403)
+
+    conn = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+
+        cur.execute(
+            "SELECT 1 FROM users WHERE user_id = %s",
+            (user_id,)
+        )
+        if not cur.fetchone():
+            conn.rollback()
+            return web.Response(text="User not registered", status=200)
+
+        cur.execute(
+            """
+            INSERT INTO cleanads_reward_events
+                (imp_id, user_id, placement_id, user_verified, callback_ts)
+            VALUES (%s, %s, %s, TRUE, %s)
+            ON CONFLICT (imp_id) DO NOTHING
+            RETURNING imp_id
+            """,
+            (imp_id, user_id, placement_id, ts)
+        )
+
+        inserted = cur.fetchone()
+        conn.commit()
+        cur.close()
+
+        if not inserted:
+            return web.Response(text="Duplicate event", status=200)
+
+        print("CleanAds pending completion recorded:", imp_id, flush=True)
+        return web.Response(text="OK", status=200)
+
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        print("CLEANADS CALLBACK ERROR:", type(e).__name__, flush=True)
+        return web.Response(text="Temporary error", status=500)
+
+    finally:
+        if conn:
+            conn.close()
+
+
 ALLOWED_ORIGINS = {"https://nabinking.github.io"}
 
 
@@ -297,6 +391,7 @@ app = web.Application(
 app.router.add_get("/health", health)
 app.router.add_post("/api/me", get_me)
 app.router.add_get("/postback", monetag_postback)
+app.router.add_get("/cleanads/reward", cleanads_reward)
 
 
 if __name__ == "__main__":
